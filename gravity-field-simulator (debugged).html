@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Two-Body Gravitational Field</title>
+<style>
+  :root{
+    --bg:#0a0e1a; --panel:#111a2e; --panel2:#0d1525; --line:rgba(120,150,210,0.14);
+    --text:#e8edf7; --muted:#8b9bbd; --accent:#7aa2f7; --warm:#f5b942;
+    --eq:rgba(122,162,247,0.55); --fl:rgba(245,185,66,0.62);
+    --massM:#5d8fd6; --massm:#e08a5a; --green:#5dcaa5;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    line-height:1.6; min-height:100vh; padding:32px 18px 60px;
+    background-image:radial-gradient(circle at 20% 10%,rgba(122,162,247,0.07),transparent 45%),radial-gradient(circle at 80% 70%,rgba(245,185,66,0.05),transparent 40%);
+  }
+  .wrap{max-width:760px; margin:0 auto;}
+  header{margin-bottom:28px; border-left:3px solid var(--accent); padding-left:16px;}
+  h1{font-size:25px; font-weight:600; letter-spacing:-0.3px;}
+  header p{color:var(--muted); font-size:14px; margin-top:5px; max-width:560px;}
+  .controls{display:flex; flex-wrap:wrap; align-items:center; gap:16px; margin-bottom:14px;}
+  .ctl{display:flex; align-items:center; gap:10px; font-size:13.5px; color:var(--muted);}
+  .ctl.grow{flex:1; min-width:200px;}
+  input[type=range]{-webkit-appearance:none; appearance:none; height:4px; background:rgba(140,160,200,0.25); border-radius:3px; flex:1; outline:none;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:17px; height:17px; border-radius:50%; background:var(--accent); cursor:pointer; border:2px solid var(--bg);}
+  input[type=range]::-moz-range-thumb{width:17px; height:17px; border-radius:50%; background:var(--accent); cursor:pointer; border:2px solid var(--bg);}
+  .chk{cursor:pointer; user-select:none; display:flex; align-items:center; gap:7px;}
+  .chk input{accent-color:var(--accent); width:15px; height:15px; cursor:pointer;}
+  button{font-family:inherit; font-size:13px; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:7px 14px; cursor:pointer; transition:all .15s;}
+  button:hover{background:var(--panel2); border-color:rgba(140,160,200,0.3);}
+  button:active{transform:scale(0.97);}
+  button.primary{background:rgba(122,162,247,0.16); border-color:rgba(122,162,247,0.4); color:var(--accent);}
+  button.primary:hover{background:rgba(122,162,247,0.26);}
+  .numbox{font-family:inherit; font-size:13.5px; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:7px; padding:6px 8px; width:62px; text-align:right; outline:none; -moz-appearance:textfield;}
+  .numbox:focus{border-color:rgba(122,162,247,0.5);}
+  .numbox::-webkit-outer-spin-button,.numbox::-webkit-inner-spin-button{opacity:1; height:20px;}
+  .stage{background:var(--panel2); border:1px solid var(--line); border-radius:14px; padding:8px;}
+  canvas{width:100%; display:block; border-radius:9px; cursor:grab; touch-action:none;}
+  .legend{display:flex; flex-wrap:wrap; gap:18px; margin-top:11px; font-size:12.5px; color:var(--muted);}
+  .legend span{display:flex; align-items:center; gap:6px;}
+  .swatch{display:inline-block; width:20px;}
+  .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:11px; margin-top:14px;}
+  .stat{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:13px 16px;}
+  .stat .lbl{font-size:12.5px; color:var(--muted); margin-bottom:5px;}
+  .stat .val{font-size:23px; font-weight:600; font-variant-numeric:tabular-nums;}
+  .hint{font-size:13px; color:var(--muted); margin-top:14px;}
+  footer{margin-top:30px; padding-top:18px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); text-align:center;}
+  code{background:var(--panel); padding:1px 5px; border-radius:4px; font-size:12.5px; color:var(--accent);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>The gravitational field between two masses</h1>
+    <p>Drag <strong style="color:var(--massM)">M</strong>, <strong style="color:var(--massm)">m</strong>, or the rocket. Adjust the mass ratio, toggle the equipotentials and field lines, and hit launch to let the rocket fall freely under the field. Field lines and equipotentials always cross at right angles.</p>
+  </header>
+
+  <div class="controls">
+    <label class="ctl grow">M/m
+      <input type="range" id="ratio" min="1" max="20" step="0.5" value="4">
+      <span id="ratio-out" style="font-weight:600; color:var(--text); min-width:40px; text-align:right;">4.0</span>
+    </label>
+    <label class="ctl chk"><input type="checkbox" id="show-eq" checked> equipotentials</label>
+    <label class="ctl chk"><input type="checkbox" id="show-fl" checked> field lines</label>
+  </div>
+  <div class="controls">
+    <button id="launch" class="primary">▶ launch rocket</button>
+    <button id="stop">■ stop</button>
+    <button id="reset">↺ reset</button>
+    <label class="ctl grow">time speed ×
+      <input type="range" id="speed" min="0.25" max="8" step="0.25" value="1">
+      <input type="number" id="speed-num" min="0.25" max="8" step="0.25" value="1" class="numbox">
+    </label>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv"></canvas>
+  </div>
+
+  <div class="legend">
+    <span><span class="swatch" style="border-top:2px solid var(--fl);"></span>field lines (direction of g)</span>
+    <span><span class="swatch" style="border-top:1.5px solid var(--eq);"></span>equipotentials (constant V)</span>
+    <span><span class="swatch" style="border-top:2px solid var(--warm);"></span>net field on rocket</span>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="lbl">field on rocket |g|</div><div class="val" id="stat-field">—</div></div>
+    <div class="stat"><div class="lbl">potential V</div><div class="val" id="stat-pot">—</div></div>
+    <div class="stat"><div class="lbl">null point from M</div><div class="val" id="stat-null">—</div></div>
+  </div>
+
+  <p class="hint">The white marker is the null point, where the two fields cancel: <code>x/(d−x) = √(M/m)</code>. Note it always sits closer to the smaller mass. The field there is zero, but the potential is not.</p>
+
+
+</div>
+
+<script>
+(function(){
+  const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+  const ratioEl=document.getElementById('ratio'), ratioOut=document.getElementById('ratio-out');
+  const showEq=document.getElementById('show-eq'), showFl=document.getElementById('show-fl');
+  const launchBtn=document.getElementById('launch'), stopBtn=document.getElementById('stop'), resetBtn=document.getElementById('reset');
+  const speedEl=document.getElementById('speed'), speedNum=document.getElementById('speed-num');
+  const statField=document.getElementById('stat-field'), statPot=document.getElementById('stat-pot'), statNull=document.getElementById('stat-null');
+
+  const W=660, H=400;
+  const DPR=Math.min(window.devicePixelRatio||1,2);
+  function sizeCanvas(){
+    cv.width=W*DPR; cv.height=H*DPR;
+    cv.style.height=(H*(cv.clientWidth/W))+'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  sizeCanvas(); window.addEventListener('resize',()=>{sizeCanvas(); render();});
+
+  const def=()=>({M:{x:200,y:200},m:{x:480,y:200},rocket:{x:330,y:110}});
+  let st=def(), ratio=parseFloat(ratioEl.value);
+  let flying=false, vx=0, vy=0, trail=[], anim=null, stepAccum=0;
+  const GRAV=12;
+  const massM=()=>ratio, massm=()=>1;
+
+  function accel(px,py){
+    const dMx=px-st.M.x,dMy=py-st.M.y,dM=Math.hypot(dMx,dMy)+8;
+    const dmx=px-st.m.x,dmy=py-st.m.y,dm=Math.hypot(dmx,dmy)+8;
+    const aM=GRAV*massM()/(dM*dM),am=GRAV*massm()/(dm*dm);
+    return {ax:-aM*dMx/dM-am*dmx/dm, ay:-aM*dMy/dM-am*dmy/dm};
+  }
+
+  function potAt(px,py){
+    const dM=Math.hypot(px-st.M.x,py-st.M.y)+6, dm=Math.hypot(px-st.m.x,py-st.m.y)+6;
+    return -(massM()/dM+massm()/dm)*1000;
+  }
+  function field(px,py){
+    const dMx=px-st.M.x,dMy=py-st.M.y,dM=Math.hypot(dMx,dMy)+6;
+    const dmx=px-st.m.x,dmy=py-st.m.y,dm=Math.hypot(dmx,dmy)+6;
+    const gM=massM()/(dM*dM),gm=massm()/(dm*dm);
+    return {fx:(-gM*dMx/dM-gm*dmx/dm)*1000,fy:(-gM*dMy/dM-gm*dmy/dm)*1000};
+  }
+  function nullPoint(){
+    const dx=st.m.x-st.M.x,dy=st.m.y-st.M.y,d=Math.hypot(dx,dy);
+    const k=Math.sqrt(massM()/massm()),x=d*k/(k+1);
+    return {x:st.M.x+dx*(x/d),y:st.M.y+dy*(x/d),frac:x/d};
+  }
+
+  function drawEquipotentials(){
+    const levels=[]; for(let i=1;i<=10;i++) levels.push(-Math.pow(1.62,i)*110);
+    const step=4;
+    ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--eq').trim();
+    ctx.lineWidth=1;
+    const cols=Math.ceil(W/step)+1,rows=Math.ceil(H/step)+1,grid=new Float32Array(cols*rows);
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)grid[j*cols+i]=potAt(i*step,j*step);
+    for(const lev of levels){
+      ctx.beginPath();
+      for(let j=0;j<rows-1;j++)for(let i=0;i<cols-1;i++){
+        const a=grid[j*cols+i],b=grid[j*cols+i+1],c=grid[(j+1)*cols+i+1],dd=grid[(j+1)*cols+i];
+        const x0=i*step,y0=j*step;
+        let idx=0; if(a>lev)idx|=1; if(b>lev)idx|=2; if(c>lev)idx|=4; if(dd>lev)idx|=8;
+        const ip=(v1,v2,p1,p2)=>p1+(p2-p1)*((lev-v1)/(v2-v1));
+        const T={x:ip(a,b,x0,x0+step),y:y0},R={x:x0+step,y:ip(b,c,y0,y0+step)},
+              B={x:ip(dd,c,x0,x0+step),y:y0+step},L={x:x0,y:ip(a,dd,y0,y0+step)};
+        const sg=(p,q)=>{ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);};
+        switch(idx){
+          case 1:case 14:sg(L,T);break; case 2:case 13:sg(T,R);break;
+          case 3:case 12:sg(L,R);break; case 4:case 11:sg(R,B);break;
+          case 6:case 9:sg(T,B);break; case 7:case 8:sg(L,B);break;
+          case 5:sg(L,T);sg(R,B);break; case 10:sg(T,R);sg(L,B);break;
+        }
+      }
+      ctx.stroke();
+    }
+  }
+
+  function traceLine(sx,sy){
+    const pts=[[sx,sy]]; let x=sx,y=sy,h=2.2;
+    for(let n=0;n<900;n++){
+      const f=field(x,y),mag=Math.hypot(f.fx,f.fy); if(mag<1e-6)break;
+      x+=-f.fx/mag*h; y+=-f.fy/mag*h;
+      if(x<-20||x>W+20||y<-20||y>H+20)break;
+      if(Math.hypot(x-st.M.x,y-st.M.y)<10){pts.push([st.M.x,st.M.y]);break;}
+      if(Math.hypot(x-st.m.x,y-st.m.y)<9){pts.push([st.m.x,st.m.y]);break;}
+      pts.push([x,y]);
+    }
+    return pts;
+  }
+  function drawFieldLines(){
+    ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--fl').trim();
+    ctx.lineWidth=1.3; ctx.lineJoin='round';
+    const seed=(cx,cy,r,count)=>{
+      for(let i=0;i<count;i++){
+        const a=(i/count)*Math.PI*2+0.0001;
+        const pts=traceLine(cx+Math.cos(a)*r,cy+Math.sin(a)*r);
+        if(pts.length<2)continue;
+        ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]);
+        for(let k=1;k<pts.length;k++)ctx.lineTo(pts[k][0],pts[k][1]);
+        ctx.stroke();
+        const mi=Math.floor(pts.length*0.45),mid=pts[mi],nx=pts[mi+2];
+        if(mid&&nx){
+          const ang=Math.atan2(nx[1]-mid[1],nx[0]-mid[0]);
+          ctx.save(); ctx.fillStyle=ctx.strokeStyle;
+          ctx.beginPath(); ctx.moveTo(mid[0],mid[1]);
+          ctx.lineTo(mid[0]-Math.cos(ang-0.5)*6,mid[1]-Math.sin(ang-0.5)*6);
+          ctx.lineTo(mid[0]-Math.cos(ang+0.5)*6,mid[1]-Math.sin(ang+0.5)*6);
+          ctx.fill(); ctx.restore();
+        }
+      }
+    };
+    seed(st.M.x,st.M.y,16+Math.sqrt(massM())*5,Math.min(Math.round(10+massM()),22));
+    seed(st.m.x,st.m.y,14,Math.min(Math.round(10+massm()),16));
+  }
+
+  function drawRocket(x,y,angle){
+    ctx.save(); ctx.translate(x,y); ctx.rotate(angle);
+    if(flying){
+      ctx.fillStyle='rgba(245,185,66,0.85)';
+      ctx.beginPath(); ctx.moveTo(-3,9); ctx.lineTo(0,9+8+Math.random()*7); ctx.lineTo(3,9); ctx.fill();
+    }
+    ctx.fillStyle='#9fe1cb';
+    ctx.beginPath(); ctx.moveTo(0,-13); ctx.quadraticCurveTo(7,-4,6,8); ctx.lineTo(-6,8);
+    ctx.quadraticCurveTo(-7,-4,0,-13); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#5dcaa5';
+    ctx.beginPath(); ctx.moveTo(-6,6); ctx.lineTo(-12,13); ctx.lineTo(-5,10); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(6,6); ctx.lineTo(12,13); ctx.lineTo(5,10); ctx.fill();
+    ctx.fillStyle='#0a0e1a';
+    ctx.beginPath(); ctx.arc(0,-3,2.6,0,7); ctx.fill();
+    ctx.restore();
+  }
+
+  function render(){
+    ctx.clearRect(0,0,W,H);
+    if(showFl.checked) drawFieldLines();
+    if(showEq.checked) drawEquipotentials();
+
+    ctx.strokeStyle='rgba(180,195,225,0.18)'; ctx.setLineDash([4,4]); ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(st.M.x,st.M.y); ctx.lineTo(st.m.x,st.m.y); ctx.stroke();
+    ctx.setLineDash([]);
+
+    if(trail.length>1){
+      ctx.strokeStyle='rgba(93,202,165,0.5)'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.moveTo(trail[0][0],trail[0][1]);
+      for(let k=1;k<trail.length;k++)ctx.lineTo(trail[k][0],trail[k][1]);
+      ctx.stroke();
+    }
+
+    const np=nullPoint();
+    ctx.fillStyle='#fff'; ctx.strokeStyle='#cfd8ec'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(np.x,np.y,5,0,7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#8b9bbd'; ctx.font='12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('null',np.x,np.y-10);
+
+    const rM=14+Math.sqrt(massM())*5;
+    ctx.fillStyle='#3a5f9e';
+    ctx.beginPath(); ctx.arc(st.M.x,st.M.y,rM,0,7); ctx.fill();
+    ctx.fillStyle='#cfe0f7'; ctx.font='600 16px sans-serif'; ctx.textBaseline='middle';
+    ctx.fillText('M',st.M.x,st.M.y);
+    ctx.fillStyle='#a85a35';
+    ctx.beginPath(); ctx.arc(st.m.x,st.m.y,12,0,7); ctx.fill();
+    ctx.fillStyle='#f7dcc9'; ctx.fillText('m',st.m.x,st.m.y);
+    ctx.textBaseline='alphabetic';
+
+    const f=field(st.rocket.x,st.rocket.y),mag=Math.hypot(f.fx,f.fy),ang=Math.atan2(f.fy,f.fx);
+    drawRocket(st.rocket.x,st.rocket.y,ang+Math.PI/2);
+    if(!flying){
+      const aLen=Math.min(72,14+mag*0.5),ex=st.rocket.x+Math.cos(ang)*aLen,ey=st.rocket.y+Math.sin(ang)*aLen;
+      ctx.strokeStyle='#f5b942'; ctx.lineWidth=2.5;
+      ctx.beginPath(); ctx.moveTo(st.rocket.x,st.rocket.y); ctx.lineTo(ex,ey); ctx.stroke();
+      ctx.fillStyle='#f5b942';
+      ctx.beginPath(); ctx.moveTo(ex,ey);
+      ctx.lineTo(ex-Math.cos(ang-0.4)*8,ey-Math.sin(ang-0.4)*8);
+      ctx.lineTo(ex-Math.cos(ang+0.4)*8,ey-Math.sin(ang+0.4)*8); ctx.fill();
+    }
+
+    statField.textContent=mag.toFixed(1);
+    statPot.textContent=(potAt(st.rocket.x,st.rocket.y)/1000).toFixed(2);
+    statNull.textContent=Math.round(np.frac*100)+'%';
+  }
+
+  function step(){
+    if(!flying)return;
+    const mult=Math.max(0.25,Math.min(8,parseFloat(speedEl.value)||1));
+    stepAccum+=mult;
+    let n=Math.floor(stepAccum); stepAccum-=n;
+    if(n>40)n=40;
+    for(let s=0;s<n;s++){
+      const a=accel(st.rocket.x,st.rocket.y);
+      vx+=a.ax; vy+=a.ay;
+      st.rocket.x+=vx; st.rocket.y+=vy;
+      trail.push([st.rocket.x,st.rocket.y]);
+      const hM=Math.hypot(st.rocket.x-st.M.x,st.rocket.y-st.M.y)<14+Math.sqrt(massM())*5;
+      const hm=Math.hypot(st.rocket.x-st.m.x,st.rocket.y-st.m.y)<12;
+      const o=st.rocket.x<-60||st.rocket.x>W+60||st.rocket.y<-60||st.rocket.y>H+60;
+      if(hM||hm||o){ flying=false; break; }
+    }
+    if(trail.length>1600)trail.splice(0,trail.length-1600);
+    render();
+    if(flying) anim=requestAnimationFrame(step);
+  }
+
+  let drag=null;
+  function pos(e){const r=cv.getBoundingClientRect(),t=e.touches?e.touches[0]:e;
+    return {x:(t.clientX-r.left)*(W/r.width),y:(t.clientY-r.top)*(H/r.height)};}
+  function pick(p){
+    if(Math.hypot(p.x-st.rocket.x,p.y-st.rocket.y)<18)return 'rocket';
+    if(Math.hypot(p.x-st.M.x,p.y-st.M.y)<14+Math.sqrt(massM())*5+6)return 'M';
+    if(Math.hypot(p.x-st.m.x,p.y-st.m.y)<18)return 'm';
+    return null;
+  }
+  function down(e){const p=pos(e); drag=pick(p); if(drag){flying=false; cv.style.cursor='grabbing'; e.preventDefault();}}
+  function move(e){if(!drag)return; e.preventDefault(); const p=pos(e);
+    st[drag].x=Math.max(16,Math.min(W-16,p.x)); st[drag].y=Math.max(16,Math.min(H-16,p.y));
+    if(drag==='rocket')trail=[]; render();}
+  function up(){drag=null; cv.style.cursor='grab';}
+  cv.addEventListener('mousedown',down); window.addEventListener('mousemove',move); window.addEventListener('mouseup',up);
+  cv.addEventListener('touchstart',down,{passive:false}); cv.addEventListener('touchmove',move,{passive:false}); cv.addEventListener('touchend',up);
+
+  ratioEl.addEventListener('input',()=>{ratio=parseFloat(ratioEl.value); ratioOut.textContent=ratio.toFixed(1); render();});
+  showEq.addEventListener('change',render);
+  showFl.addEventListener('change',render);
+
+  function clampSpeed(v){ v=parseFloat(v); if(isNaN(v))v=1; return Math.max(0.25,Math.min(8,v)); }
+  speedEl.addEventListener('input',()=>{ speedNum.value=speedEl.value; });
+  speedNum.addEventListener('input',()=>{ const v=clampSpeed(speedNum.value); speedEl.value=v; });
+  speedNum.addEventListener('blur',()=>{ speedNum.value=clampSpeed(speedNum.value); });
+
+  launchBtn.addEventListener('click',()=>{
+    if(flying)return; flying=true; trail=[[st.rocket.x,st.rocket.y]]; stepAccum=0;
+    const near=Math.hypot(st.rocket.x-st.M.x,st.rocket.y-st.M.y)<Math.hypot(st.rocket.x-st.m.x,st.rocket.y-st.m.y)?st.M:st.m;
+    const mNear=(near===st.M)?massM():massm();
+    const dx=st.rocket.x-near.x, dy=st.rocket.y-near.y, d=Math.hypot(dx,dy)||1;
+    const vCirc=Math.sqrt(GRAV*mNear/d);
+    const v0=vCirc*0.85;
+    vx=-dy/d*v0; vy=dx/d*v0;
+    anim=requestAnimationFrame(step);
+  });
+  stopBtn.addEventListener('click',()=>{ flying=false; if(anim)cancelAnimationFrame(anim);});
+  resetBtn.addEventListener('click',()=>{ flying=false; if(anim)cancelAnimationFrame(anim); st=def(); trail=[]; stepAccum=0; ratioEl.value=4; ratio=4; ratioOut.textContent='4.0'; speedEl.value=1; speedNum.value=1; render();});
+
+  render();
+})();
+</script>
+</body>
+</html>
